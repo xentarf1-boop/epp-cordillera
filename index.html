@@ -56,16 +56,26 @@ addEventListener("message", e => { if (e.data && e.data.epp === "reload") { msg 
 let oculto = 0;
 document.addEventListener("visibilitychange", () => { if (document.hidden) oculto = Date.now(); else if (oculto && Date.now() - oculto > 30 * 60e3) location.reload(); });
 
-/* Instalar */
+/* Instalar: botón propio. Si se cierra con la X, vuelve a aparecer a los 2 días. */
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-const inst = document.getElementById("inst"), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-let ev = null; const cerrado = () => { try { return localStorage.getItem("instX") === "1"; } catch (e) { return false; } };
-addEventListener("beforeinstallprompt", e => { e.preventDefault(); ev = e; if (!standalone && !cerrado()) inst.style.display = "flex"; });
-document.getElementById("inst-ok").onclick = async () => { if (ev) { ev.prompt(); await ev.userChoice; ev = null; } inst.style.display = "none"; };
-document.getElementById("inst-x").onclick = () => { inst.style.display = "none"; try { localStorage.setItem("instX", "1"); } catch (e) {} };
-if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone && !cerrado()) {
-  document.getElementById("inst-t").innerHTML = "Para instalar: toca <b>Compartir</b> ⬆️ y luego <b>Agregar a inicio</b>.";
-  document.getElementById("inst-ok").remove(); inst.style.display = "flex";
+const inst = document.getElementById("inst"), instT = document.getElementById("inst-t"), instOk = document.getElementById("inst-ok");
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const cerrado = () => { try { const t = Number(localStorage.getItem("instX2") || 0); return t && Date.now() - t < 2 * 864e5; } catch (e) { return false; } };
+try { localStorage.removeItem("instX"); } catch (e) {}
+const mostrar = () => { if (!standalone && !cerrado()) inst.style.display = "flex"; };
+let ev = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); ev = e; instT.textContent = "Instala la app en tu celular para abrirla con un toque."; instOk.textContent = "Instalar"; mostrar(); });
+addEventListener("appinstalled", () => { inst.style.display = "none"; });
+instOk.onclick = async () => {
+  if (ev) { ev.prompt(); await ev.userChoice; ev = null; inst.style.display = "none"; }
+  else { instT.innerHTML = "Toca los <b>3 puntitos ⋮</b> de Chrome (arriba a la derecha) y elige <b>Instalar aplicación</b> o <b>Agregar a la pantalla principal</b>."; instOk.style.display = "none"; }
+};
+document.getElementById("inst-x").onclick = () => { inst.style.display = "none"; try { localStorage.setItem("instX2", String(Date.now())); } catch (e) {} };
+if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+  instT.innerHTML = "Para instalar: toca <b>Compartir</b> ⬆️ y luego <b>Agregar a inicio</b>."; instOk.remove(); mostrar();
+} else if (/android/i.test(navigator.userAgent)) {
+  /* Si Chrome no ofrece instalar solo (ya la tuvo o se rechazó antes), igual mostramos el botón con las instrucciones */
+  setTimeout(() => { if (!ev) { instT.textContent = "¿Quieres la app en tu celular?"; instOk.textContent = "Cómo instalar"; mostrar(); } }, 5000);
 }
 </script>
 </body>
